@@ -18,6 +18,7 @@ export function history(claim, type, at, changes = {}) {
 }
 
 export function claimPhase(claim) {
+  if (claim.mergedInto) return 'merged';
   if (claim.retired) return 'closed';
   if (!claim.review) return 'collecting';
   if (claim.review.record !== claim.record) return 'needs_review';
@@ -25,5 +26,5 @@ export function claimPhase(claim) {
 }
 
 export const phaseLabels = {
-  collecting: '收集中', needs_review: '待重审', reviewed: '已核验', closed: '已归档',
+  collecting: '收集中', needs_review: '待重审', reviewed: '已核验', closed: '已归档', merged: '已并案',
 };

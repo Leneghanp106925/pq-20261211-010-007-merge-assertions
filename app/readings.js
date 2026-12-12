@@ -3,6 +3,7 @@ import {balanceBySource, basis} from '../sources/citations.js';
 import {mapCoverage} from '../sources/coverage.js';
 import {compareVersions} from '../sources/revisions.js';
 import {check, member} from '../room/criteria.js';
+import {mergePreview} from '../room/merger.js';
 import {candidate, publications} from '../room/releases.js';
 import {claimPhase, phaseLabels, statuses} from '../room/state.js';
 
@@ -14,6 +15,8 @@ function card(claim) {
     phase, phaseLabel: phaseLabels[phase],
     lastConclusion: claim.review?.outcome ?? null,
     referenceCount: Object.keys(claim.references).length,
+    mergedInto: claim.mergedInto ?? null,
+    mergedFrom: claim.mergedFrom ?? null,
   };
 }
 
@@ -66,18 +69,55 @@ export function decision(state, id) {
     review: claim.review,
     deduced: statuses[data.outcome],
     events: claim.events,
+    mergedInto: claim.mergedInto ?? null,
+    mergedFrom: claim.mergedFrom ?? null,
     publicationDraft: data.summary.phase === 'reviewed' && prior?.record !== claim.record ? candidate(claim) : null,
+  };
+}
+
+export function mergeReview(state, idFrom, idTo) {
+  const preview = mergePreview(state, idFrom, idTo);
+  return {
+    version: state.version,
+    ...preview,
+    districts: Object.entries(districts).map(([id, name]) => ({id, name})),
+  };
+}
+
+const noticeBrief = ({id, claimId, record, heading, conclusion, at, supersedes}) =>
+  ({id, claimId, record, heading, conclusion, at, supersedes});
+
+export function succession(state, id) {
+  const claim = member(state.claims, id, '陈述');
+  const rootIds = claim.mergedFrom ?? [claim.id];
+  const roots = rootIds.map(rootId => {
+    const source = member(state.claims, rootId, '原陈述');
+    return {
+      id: rootId, statement: source.statement, mergedInto: source.mergedInto,
+      notices: publications(state, rootId).map(noticeBrief).reverse(),
+    };
+  });
+  return {
+    version: state.version,
+    current: {id: claim.id, statement: claim.statement, mergedFrom: claim.mergedFrom},
+    roots,
   };
 }
 
 export function announcements(state, id = null) {
   if (id) member(state.claims, id, '待核陈述');
-  return {version: state.version, items: publications(state, id)};
+  return {version: state.version, items: publications(state, id).map(item => ({...item, trace: traceOf(state, item.claimId)}))};
+}
+
+function traceOf(state, claimId) {
+  const claim = state.claims[claimId];
+  if (!claim?.mergedInto) return null;
+  return {claimId: claim.mergedInto, notices: publications(state, claim.mergedInto).map(item => item.id)};
 }
 
 export function announcement(state, id) {
   const notice = member(state.notices, id, '核验公告');
-  return structuredClone(notice);
+  return {...structuredClone(notice), trace: traceOf(state, notice.claimId)};
 }
 
 export function compare(state, earlier, later) {

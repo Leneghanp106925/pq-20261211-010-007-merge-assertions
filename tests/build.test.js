@@ -6,17 +6,17 @@ import {compile, verifyBundle} from '../performance/compile.js';
 import {confirmStages} from '../performance/checkpoints.js';
 import {spare} from './support.js';
 
-test('双构建入口一致，拆包的三个工作区均由交互按需引入', async t => {
+test('双构建入口一致，拆包的四个工作区均由交互按需引入', async t => {
   const target = await spare(t);
   const bundle = await compile(target);
   assert.deepEqual(await verifyBundle(target), bundle);
   assert.equal(bundle.single.length, 1);
-  assert.equal(bundle.split.length, 4);
+  assert.equal(bundle.split.length, 5);
   const first = bundle.split.find(item => item.entry);
   const later = bundle.split.filter(item => item.lazy);
-  assert.deepEqual(later.map(item => item.source).sort(), ['materials.js', 'notices.js', 'review.js']);
+  assert.deepEqual(later.map(item => item.source).sort(), ['materials.js', 'merges.js', 'notices.js', 'review.js']);
   assert.deepEqual(first.direct, []);
-  assert.deepEqual(first.dynamic.toSorted(), later.map(item => item.file).sort());
+  assert.deepEqual([...new Set(first.dynamic)].sort(), later.map(item => item.file).sort());
   assert.ok(first.actual <= bundle.single[0].actual * 0.8);
   for (const item of later) {
     assert.match(item.file, /^parts\/[a-z]+-[\w-]+\.js$/u);
@@ -50,6 +50,9 @@ test('浏览器验收不接受延后阶段才计算首屏限制或混入无关 A
       {name: 'review', api: ['/api/decision/C-001', '/api/apply/review', '/api/apply/release'], shift: 0},
       {name: 'notice', api: ['/api/notices/N-001'], shift: 0},
       {name: 'revisit', api: ['/api/delta', '/api/notices/N-001'], shift: 0},
+      {name: 'merge', api: ['/api/merge-review'], shift: 0},
+      {name: 'succession', api: ['/api/apply/merge', '/api/succession/C-004'], shift: 0},
+      {name: 'oldnotice', api: ['/api/notices/N-003'], shift: 0},
     ],
   };
   assert.doesNotThrow(() => confirmStages(measured, measured));
@@ -59,4 +62,7 @@ test('浏览器验收不接受延后阶段才计算首屏限制或混入无关 A
   const overflow = structuredClone(measured);
   overflow.stages[4].shift = 0.1;
   assert.throws(() => confirmStages(measured, overflow), /布局变化/u);
+  const leaked = structuredClone(measured);
+  leaked.stages[6].api.push('/api/sources');
+  assert.throws(() => confirmStages(measured, leaked), /不需要的资料/u);
 });

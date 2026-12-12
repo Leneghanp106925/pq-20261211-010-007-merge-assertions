@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {join, extname} from 'node:path';
 import {filingChanges} from './work-history.js';
 import {Conflict, check} from '../room/criteria.js';
-import {landing, sources, document, sourcesDelta, evidence, decision, announcements, announcement, compare, noticeText} from './readings.js';
+import {landing, sources, document, sourcesDelta, evidence, decision, announcements, announcement, compare, noticeText, mergeReview, succession} from './readings.js';
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -62,10 +62,19 @@ function readApi(request, response, url, store) {
     return json(response, 200, filingChanges(store.load(from), state, history[1]));
   }
   if (pathname === '/api/desk') return json(response, 200, landing(state));
+  if (pathname === '/api/merge-review') {
+    const from = searchParams.get('from');
+    const to = searchParams.get('to');
+    check(/^C-\d+$/u.test(from ?? '') && /^C-\d+$/u.test(to ?? ''),
+      'bad_selector', '请选择两条待并陈述', 400);
+    return json(response, 200, mergeReview(state, from, to));
+  }
   if (pathname === '/api/notices') return json(response, 200, announcements(state, searchParams.get('claim')));
   if (pathname === '/api/delta') return json(response, 200, compare(state, searchParams.get('earlier'), searchParams.get('later')));
   const claim = pathname.match(/^\/api\/(evidence|decision)\/(C-\d+)$/u);
   if (claim) return json(response, 200, (claim[1] === 'evidence' ? evidence : decision)(state, claim[2]));
+  const lineage = pathname.match(/^\/api\/succession\/(C-\d+)$/u);
+  if (lineage) return json(response, 200, succession(state, lineage[1]));
   const match = pathname.match(/^\/api\/notices\/(N-\d+)(\.txt)?$/u);
   check(match, 'missing', '没有对应查询', 404);
   const data = announcement(state, match[1]);

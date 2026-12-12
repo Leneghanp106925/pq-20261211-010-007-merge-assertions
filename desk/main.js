@@ -12,6 +12,8 @@ const routes = {
   evidence: () => import('./materials.js'),
   review: () => import('./review.js'),
   notices: () => import('./notices.js'),
+  merge: () => import('./merges.js'),
+  succession: () => import('./merges.js'),
 };
 root.append(
   elm('header', {}, elm('div', {}, elm('h1', {}, '公告核验室'), versionLabel),
@@ -71,6 +73,9 @@ async function run(item) {
     if (item.action === 'open') {
       filter = 'all';
       selection = {view: 'inbox'};
+    } else if (item.action === 'merge') {
+      filter = 'all';
+      selection = {view: 'succession', id: receipt.claimId};
     }
     tell(receipt.duplicate ? '已找回原回执，工作版 ' + receipt.version : '已办理，工作版 ' + receipt.version);
     await reload();

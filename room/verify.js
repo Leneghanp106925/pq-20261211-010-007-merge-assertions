@@ -37,6 +37,20 @@ export function integrity(state) {
     }
     approved(claim);
     closed(claim, state.notices);
+    if (claim.mergedInto) {
+      const successor = state.claims[claim.mergedInto];
+      expect(successor && !successor.mergedInto, claim.id, '并案承接');
+      expect(successor?.mergedFrom?.includes(claim.id), claim.id, '并案来源');
+      expect(claim.events.at(-1)?.type === 'merged' &&
+        claim.events.at(-1)?.into === claim.mergedInto, claim.id, '并案后原案冻结');
+    }
+    if (claim.mergedFrom) {
+      expect(claim.events.some(event => event.type === 'merged' &&
+        JSON.stringify(event.sources) === JSON.stringify(claim.mergedFrom)), claim.id, '承接记录');
+      for (const sourceId of claim.mergedFrom) {
+        expect(state.claims[sourceId]?.mergedInto === claim.id, claim.id, '承接谱系');
+      }
+    }
   }
   const latest = new Map();
   for (const note of Object.values(state.notices)) {

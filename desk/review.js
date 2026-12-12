@@ -4,8 +4,26 @@ import {read} from './requests.js';
 
 const events = {
   opened: '登记', amended: '修改陈述', attached: '添加引用', reclassified: '调整引用',
-  detached: '移除引用', reviewed: '登记核验', issued: '签发说明', archived: '归档',
+  detached: '移除引用', reviewed: '登记核验', issued: '签发说明', archived: '归档', merged: '并案',
 };
+
+function mergedBanner(view, go) {
+  if (view.mergedInto) {
+    return elm('article', {class: 'record'},
+      elm('h3', {}, '本案已并案'),
+      elm('p', {}, view.summary.id + ' 的材料与判定已由 ' + view.mergedInto + ' 承接，原案冻结、不可继续办理或归档。'),
+      elm('div', {class: 'row'},
+        button('打开承接关系 ' + view.mergedInto, () => go({view: 'succession', id: view.mergedInto})),
+        button('转到承接案核验', () => go({view: 'review', id: view.mergedInto}))));
+  }
+  if (view.mergedFrom) {
+    return elm('article', {class: 'record'},
+      elm('h3', {}, '并案承接'),
+      elm('p', {}, '本现行说明承接自 ' + view.mergedFrom.join('、') + '，两份旧稿编号均可独立查阅。'),
+      button('打开承接关系', () => go({view: 'succession', id: view.summary.id})));
+  }
+  return null;
+}
 
 function instructions(view, send) {
   const id = view.summary.id;
@@ -66,16 +84,19 @@ export async function paint({dashboard, target, signal, send, go}) {
   }
   const view = await read('/api/decision/' + target.id, signal, {version: dashboard.version});
   const phase = view.summary.phase;
+  const frozen = Boolean(view.mergedInto);
+  const writable = ['collecting', 'needs_review'].includes(phase);
   return titled(target.id + ' 核验与签发', elm('p', {}, view.summary.statement),
     elm('p', {class: 'subtle'}, view.summary.phaseLabel + ' · 记录 ' + view.summary.record + ' · 证据指向：' + view.deduced),
+    mergedBanner(view, go),
     view.review && elm('article', {class: 'record'},
       elm('h3', {}, view.review.record === view.summary.record ? '本版核验' : '前次核验'),
       elm('p', {}, view.decisions[view.review.outcome] + ' · ' + view.review.reviewer),
       elm('p', {}, view.review.explanation)),
-    ['collecting', 'needs_review'].includes(phase) && instructions(view, send),
-    phase !== 'closed' && amendment(target, view, dashboard.districts, send),
-    release(view, send),
-    phase === 'reviewed' && elm('details', {}, elm('summary', {}, '归档陈述'),
+    !frozen && writable && instructions(view, send),
+    !frozen && phase !== 'closed' && amendment(target, view, dashboard.districts, send),
+    !frozen && release(view, send),
+    !frozen && phase === 'reviewed' && elm('details', {}, elm('summary', {}, '归档陈述'),
       submit('确认归档', values => send('archive', {id: target.id, ...values}), [
         field('归档缘由', 'reason', {maxlength: 120}),
       ])),

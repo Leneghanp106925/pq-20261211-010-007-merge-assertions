@@ -1,6 +1,7 @@
 import {basis, capture} from '../sources/citations.js';
 import {check, member, phrase, scope} from './criteria.js';
 import {release} from './releases.js';
+import {mergeCases} from './merger.js';
 import {claimPhase, history, number, statuses} from './state.js';
 
 function openClaim(state, input, at) {
@@ -8,7 +9,8 @@ function openClaim(state, input, at) {
   const region = scope(input);
   const id = number('C', state.nextCase++);
   const claim = {
-    id, statement, scope: region, record: 1, references: {}, review: null, retired: null, events: [],
+    id, statement, scope: region, record: 1, references: {}, review: null,
+    retired: null, mergedInto: null, mergedFrom: null, events: [],
   };
   state.claims[id] = claim;
   history(claim, 'opened', at, {record: claim.record});
@@ -69,8 +71,10 @@ const changes = {amend, attach, detach, review, archive};
 
 export function perform(state, action, input, at) {
   if (action === 'open') return openClaim(state, input, at);
+  if (action === 'merge') return mergeCases(state, input, at);
   const claim = member(state.claims, input.id, '陈述');
   check(!claim.retired, 'archived', '归档陈述只可查阅', 409);
+  check(!claim.mergedInto, 'already_merged', '已并案陈述只可查阅，请到承接案继续办理', 409);
   if (action === 'release') return release(state, claim, input, at);
   member(changes, action, '办理动作')(claim, input, at);
   return {claimId: claim.id};

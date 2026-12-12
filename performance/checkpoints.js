@@ -6,6 +6,9 @@ const expected = {
   review: {required: ['/api/decision/C-001', '/api/apply/review', '/api/apply/release'], forbidden: ['/api/notices']},
   notice: {required: ['/api/notices/N-001'], forbidden: ['/api/delta']},
   revisit: {required: ['/api/delta', '/api/notices/N-001'], forbidden: []},
+  merge: {required: ['/api/merge-review'], forbidden: ['/api/notices', '/api/succession/', '/api/apply/merge']},
+  succession: {required: ['/api/apply/merge', '/api/succession/C-004'], forbidden: ['/api/sources', '/api/evidence/', '/api/decision/']},
+  oldnotice: {required: ['/api/notices/N-003'], forbidden: ['/api/sources', '/api/succession/']},
 };
 
 export function judgeRequests(result) {

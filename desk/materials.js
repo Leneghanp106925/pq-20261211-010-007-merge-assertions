@@ -49,10 +49,11 @@ function materials(data, target, go) {
 }
 
 function sourcePanel(source, card, target, send, go) {
+  const writable = !['closed', 'merged'].includes(card.phase);
   return elm('article', {class: 'record'}, elm('h3', {}, source.title),
     elm('p', {class: 'subtle'}, `${source.id} · 第 ${source.edition} 版 · 来源 ${source.lineage}`),
     elm('ol', {}, source.paragraphs.map(text => elm('li', {}, text))),
-    card.phase !== 'closed' && submit('保存引用', ({paragraph, orientation, note}) => send('attach', {
+    writable && submit('保存引用', ({paragraph, orientation, note}) => send('attach', {
       id: card.id, sourceId: source.id, edition: source.edition, paragraph: Number(paragraph), orientation, note,
     }), [
       choices('引用段落', 'paragraph', source.paragraphs.map((text, index) =>
@@ -69,7 +70,7 @@ function citations(view, send) {
     elm('blockquote', {}, item.quote),
     elm('p', {}, orientations.find(value => value.id === item.orientation).name + ' · ' + applicability[item.scope]),
     elm('p', {class: 'subtle'}, item.note),
-    view.summary.phase !== 'closed' && elm('details', {}, elm('summary', {}, '移除 ' + item.key),
+    !['closed', 'merged'].includes(view.summary.phase) && elm('details', {}, elm('summary', {}, '移除 ' + item.key),
       submit('确认移除', values => send('detach', {id: view.summary.id, key: item.key, ...values}), [
         field('移除原因', 'reason', {maxlength: 100}),
       ]))));

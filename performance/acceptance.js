@@ -25,7 +25,8 @@ async function use(browser, mode, chunks) {
     const probe = await begin(context, page, chunks);
     const consequence = await exercise(page, probe.inspect);
     const attachResults = calls.filter(item => item.path === '/api/apply/attach').map(item => item.status);
-    assert.deepEqual(attachResults, [201, 200, 201, 201, 201, 201], '断线时同一动作不能二次写入');
+    assert.deepEqual(attachResults.slice(0, 6), [201, 200, 201, 201, 201, 201], '断线时同一动作不能二次写入');
+    assert.ok(attachResults.slice(6).every(status => status === 201), '并案准备段引用均应一次写入');
     return {mode, consequence, attachResults, ...await probe.finish()};
   } finally {
     await context?.close();

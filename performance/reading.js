@@ -91,7 +91,8 @@ export async function begin(context, page, scripts) {
 
 export function paired(single, split) {
   assert.deepEqual(single.consequence, split.consequence);
-  const [initial, materials, adjudication, annex, reopen] = split.stages;
+  assert.equal(split.stages.length, 8);
+  const [initial, materials, adjudication, annex, reopen, merge, succession, oldnotice] = split.stages;
   assert.deepEqual(initial.scripts.map(item => item.feature), ['main.js']);
   assert.deepEqual(initial.api, ['/api/desk']);
   assert.ok(initial.decoded <= single.stages[0].decoded * 0.8);
@@ -99,6 +100,10 @@ export function paired(single, split) {
   assert.deepEqual(materials.scripts.map(item => item.feature), ['materials.js']);
   assert.deepEqual(adjudication.scripts.map(item => item.feature), ['review.js']);
   assert.deepEqual(annex.scripts.map(item => item.feature), ['notices.js']);
+  assert.deepEqual(merge.scripts.map(item => item.feature), ['merges.js']);
   assert.equal(reopen.scripts.length, 0);
+  assert.equal(succession.scripts.length, 0);
+  assert.equal(oldnotice.scripts.length, 0);
+  assert.ok(merge.wire <= 6200, '承接关系新增 JS 传输超出 6200 字节预算');
   assert.ok(single.stages.slice(1).every(stage => stage.scripts.length === 0));
 }
